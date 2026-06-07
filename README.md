@@ -20,7 +20,6 @@ An end-to-end AI-powered chatbot that answers user queries grounded in a provide
 - [⚙️ Prerequisites](#-prerequisites)
 - [🚀 Installation & Setup](#-installation--setup)
 - [▶️ Running the Chatbot](#-running-the-chatbot)
-- [🔧 Preprocessing & Building the Vector DB](#-preprocessing--building-the-vector-db)
 - [🤖 Model & Embedding Choices](#-model--embedding-choices)
 - [💬 Sample Queries & Outputs](#-sample-queries--outputs)
 - [📊 Chunk Size Evaluation Results](#-chunk-size-evaluation-results)
@@ -35,7 +34,7 @@ This project implements a production-quality RAG chatbot capable of answering qu
 - Chunks and embeds the document into a FAISS vector database
 - Retrieves the top-k most relevant chunks using semantic similarity search
 - Reranks retrieved chunks using a cross-encoder for better precision
-- Generates grounded, streaming answers using Groq's LLaMA 3.3 70B
+- Generates grounded, streaming answers using Groq's llama-3.1-8b-instant
 - Displays source passages alongside the answer in a clean Streamlit UI
 
 ---
@@ -43,12 +42,12 @@ This project implements a production-quality RAG chatbot capable of answering qu
 ## 🧩 Architecture & Flow
 
 ```
-User Query
-    │
-    ▼
+                  User Query
+                      │
+                      ▼
 ┌─────────────────────────────────────────────────┐
 │              Streamlit UI (main.py)             │
-│  Chat input → display response + source chunks │
+│  Chat input → display response + source chunks  │
 └──────────────────────┬──────────────────────────┘
                        │
                        ▼
@@ -58,15 +57,15 @@ User Query
 │  1. Retriever  ──► FAISS similarity search (k=5)│
 │  2. Reranker   ──► CrossEncoder reranking       │
 │  3. Prompt     ──► Context + Question injection │
-│  4. Generator  ──► Groq LLaMA3.3 stream()       │
+│  4. Generator  ──► Groq LLaMA stream()          │
 └──────────────────────┬──────────────────────────┘
                        │
           ┌────────────┴────────────┐
           ▼                         ▼
 ┌──────────────────┐    ┌───────────────────────┐
-│  FAISS VectorDB  │    │  Groq LLM (LLaMA 3.3) │
-│  (vectordb/)     │    │  Streaming tokens      │
-│  MiniLM embeddings│   │  via langchain-groq    │
+│  FAISS VectorDB  │    │  Groq LLM (LLaMA)     │
+│  (vectordb/)     │    │  Streaming tokens     │
+│ MiniLM embeddings│    │  via langchain-groq   │
 └──────────────────┘    └───────────────────────┘
 ```
 
@@ -110,7 +109,7 @@ AMLGO/
 ├── data/
 │   └── AI Training Document.pdf       # Source document (~10,500+ words)
 │
-├── chunks/                             # (Optional) saved chunk text files
+├── Demo/                              # Demo video,screenshots
 │
 ├── vectordb/
 │   └── faiss_200/
@@ -135,6 +134,7 @@ AMLGO/
 ├── .env.example                        # Environment variable template
 ├── pyproject.toml                      # uv project dependencies
 ├── uv.lock                             # Locked dependency versions
+├── requirements.txt                    # requirement file
 ├── .python-version                     # Pinned Python version
 └── README.md
 ```
@@ -169,8 +169,8 @@ AMLGO/
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repo-url>
-cd AMLGO
+git clone https://github.com/Rishabh23-Codes/Amlgo_Chatbot.git
+cd Amlgo
 ```
 
 ### 2. Install Dependencies
@@ -208,25 +208,16 @@ The app will **auto-build the vector database** on first launch if `vectordb/fai
 
 ---
 
-## 🔧 Preprocessing & Building the Vector DB
+#### 🎥 Demo – Streaming RAG Chatbot
 
-The vector DB is built automatically by `main.py` on first run. To rebuild it manually or run evaluation:
+> Watch the chatbot in action — real-time streaming responses, retrieval from documents, and grounded answers using a RAG pipeline.
 
-### Manual Build
+<video src="https://github.com/user-attachments/assets/6f4185c4-58c0-49f9-b93e-62b1fa198512" controls width="900"></video>
 
-```python
-# From project root
-from src.document_loader import load_document
-from src.chunker import create_chunks
-from src.embedder import get_embedding_model
-from src.vector_store import create_vector_store, save_vector_store
 
-docs = load_document("data/AI Training Document.pdf")
-chunks = create_chunks(docs, chunk_size=550, chunk_overlap=110)
-embeddings = get_embedding_model()
-vectordb = create_vector_store(chunks, embeddings)
-save_vector_store(vectordb, "vectordb/faiss_200")
-```
+> **Can't play inline?** [📥 Download Chatbot Demo Video](./Demo/video.mp4)
+
+---
 
 ### Run Chunk Size Evaluation
 
@@ -234,7 +225,7 @@ save_vector_store(vectordb, "vectordb/faiss_200")
 uv run python evaluation.py
 ```
 
-This evaluates chunk sizes from 100 to 800 tokens and reports average keyword-match scores per size, helping identify the optimal chunk size (found to be **550**, score **0.750**).
+This evaluates chunk sizes from 100 to 300 tokens and reports average keyword-match scores per size, helping identify the optimal chunk size (found to be **300**, score **0.594**).
 
 ---
 
@@ -247,9 +238,9 @@ This evaluates chunk sizes from 100 to 800 tokens and reports average keyword-ma
 - Strong performance on sentence-level retrieval tasks, well-suited for policy/legal text
 - Available via `sentence-transformers` / `langchain-huggingface`
 
-### LLM: `llama-3.3-70b-versatile` via Groq
+### LLM: `llama-3.1-8b-instant` via Groq
 
-- 70B parameter instruction-tuned model with strong reading comprehension
+- 8B parameter instruction-tuned model with strong reading comprehension
 - Groq's inference infrastructure provides **sub-second token streaming** (ideal for real-time UX)
 - Accessed via `langchain-groq` with `.stream()` for token-by-token output
 
@@ -271,57 +262,50 @@ This evaluates chunk sizes from 100 to 800 tokens and reports average keyword-ma
 
 ### ✅ Success Cases
 
-**Query 1:** *"What are the fees and taxes sellers are charged?"*
-> The document specifies that sellers are subject to transaction fees, payment processing charges, and applicable taxes based on their jurisdiction. Tax collection obligations may fall on the seller depending on regional regulations...
+**Query 1:** *"What are fees and taxes?"*
+> **Answer:** We charge sellers for the use of our Services. In some cases, buyers may also be charged for supplemental services such as authentication or storage services for items in certain categories. If you are a seller, you are liable for fees arising out of all sales made using some or all of our Services, even if sales terms are finalized or payment is made outside of eBay. If your payment method fails or your account is past due, we may place restrictions on your account.
 
-**Query 2:** *"What happens if a seller violates platform policies?"*
-> According to the document, policy violations can result in account suspension or permanent termination. The platform reserves the right to withhold pending payments during an investigation of suspected violations...
-
-**Query 3:** *"What are the seller's delivery obligations?"*
-> Sellers are required to fulfill orders within the stated processing time, provide valid tracking information, and ensure items match their listed descriptions. Failure to meet delivery standards may result in penalties or account restrictions...
+**Query 2:** *"When can an account be suspended?"*
+> **Answer:** An account can be suspended, limited, or terminated if you use our Services and are not able to form legally binding contracts (for example, if you are under 18 years old), are a person with whom transactions are prohibited under economic or trade sanctions, or if you breach our systems, Services, or policies. We may also place restrictions or suspensions if your payment method fails or your account is past due.
 
 ### ⚠️ Partial / Edge Cases
 
-**Query 4:** *"What is the refund policy for digital goods?"*
-> The document mentions refund eligibility conditions but does not provide a distinct policy specifically for digital goods. General refund guidelines apply — buyers may request a return within the stated window if the item does not match its description...
+**Query 3:** *"What are seller responsibilities?"*
+> **Answer:** *(Partial answer)* According to the retrieved context, sellers assume full responsibility for the item offered and the accuracy and content of the listing, including listing content created using tools offered by eBay or third parties. They must also comply with all laws and regulations applicable to the international sale, purchase, and shipment of items. Complete parameters for general seller performance criteria are missing from this context slice.
 
-**Query 5:** *"What are the arbitration procedures?"*
-> *(Partial answer)* The document references dispute resolution and arbitration clauses but does not elaborate on procedural steps in the retrieved sections. The answer may be incomplete as this detail may appear in sections not returned by the retriever.
+**Query 4:** *"What happens if policies are violated?"*
+> **Answer:** *(Partial answer)* When an issue arises, eBay may consider the user's performance history and specific circumstances in applying policies, and may choose to be more lenient with enforcement. If a policy on buying or selling outside of eBay is violated, you may be charged final value fees. However, the exact technical or legal steps resulting from general policy circumvention are not fully detailed in this slice.
 
 ---
 
 ## 📊 Chunk Size Evaluation Results
 
-Evaluation run on 3 keyword-match test cases across 15 chunk sizes (100–800):
+Evaluation run on fixed keyword-match test cases across the tested chunk configuration spectrum:
 
-| Chunk Size | Avg Score |
-|-----------|-----------|
-| 100 | 0.167 |
-| 150 | 0.417 |
-| 200 | 0.333 |
-| 250 | 0.167 |
-| 300 | 0.500 |
-| 350 | 0.667 |
-| 400 | 0.667 |
-| 450 | 0.500 |
-| 500 | 0.667 |
-| **550** | **0.750** ✅ |
-| 600 | 0.667 |
-| 650 | 0.417 |
-| 700 | 0.583 |
-| 750 | 0.583 |
-| 800 | 0.250 |
+| Chunk Size | Avg Keyword Match Score |
+|:---|:---|
+| 100 | 0.481 |
+| 150 | 0.525 |
+| 200 | 0.481 |
+| 250 | 0.544 |
+| **300** | **0.594** 🏆 |
 
-**Best chunk size: 550 | Best score: 0.750**
+**BEST CHUNK SIZE:** `300`  
+**BEST SCORE:** `0.594`
 
-> Chunk overlap is set to 20% of chunk size (e.g., 110 for size 550) to preserve context across boundaries.
+> **Optimization Note:** Larger chunks (300 characters) successfully resolved the heavy context fragmentation observed in smaller slices (100–150 characters), preventing sentences from cutting off mid-thought and drastically improving keyword retention rates during generation loops.
 
 ---
 
+## 🔹 Result (Chunk Evaluation)
+![Chunk Evaluation](./Demo/image.png)
+
+---
+
+
 ## ⚠️ Limitations & Known Issues
 
-- **Hallucination risk** — If retrieved chunks are tangentially related, the LLM may extrapolate beyond the document. The strict RAG prompt mitigates this but does not eliminate it entirely.
-- **Retrieval ceiling** — The keyword-match evaluator caps scoring at keyword presence; nuanced answers with synonyms may score lower than deserved.
-- **Single-document scope** — The system is built around one document. Multi-document support would require namespace-aware retrieval.
-- **Reranker latency** — The CrossEncoder adds ~200–400ms per query on CPU. For production, a GPU or lighter reranker model is recommended.
-- **Context window limits** — Very broad questions may exceed the useful context window if many long chunks are injected simultaneously.
+- **Context Window Fragmentation** — Text chunks smaller than 200 characters split cross-references and cut clauses mid-sentence (e.g., separating policy violations from their corresponding penalty actions), yielding an artificially low baseline retrieval rate.
+
+- **FAISS Score Metrics** — Because FAISS operates on L2 distance vectors by default, lower distance scores indicate higher text affinity. High-distance retrievals (e.g., scores > 1.2) should be systematically discarded using strict filters to avoid polluting the prompt with irrelevant content.
+- **Single PDF Scope Constraint** — Current embedding indexing assumes a single-document structure focused exclusively on the target PDF agreement. Multi-file retrieval demands metadata-scoped metadata indexing.
